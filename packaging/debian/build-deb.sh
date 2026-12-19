@@ -37,9 +37,9 @@ install -m 0755 "$HELPER" "$STAGE/opt/tga/TelegramHelpers/TelegramWidgetHelper"
 
 for executable in "$STAGE/opt/tga/Telegram" "$STAGE/opt/tga/TelegramHelpers/TelegramWidgetHelper"; do
   ldd_output="$(ldd "$executable" 2>&1 || true)"
-  if printf '%s\\n' "$ldd_output" | grep -q 'not found'; then
+  if printf '%s\n' "$ldd_output" | grep -q 'not found'; then
     echo "Unresolved shared-library dependency in $executable:" >&2
-    printf '%s\\n' "$ldd_output" >&2
+    printf '%s\n' "$ldd_output" >&2
     exit 1
   fi
 done
@@ -54,6 +54,7 @@ chmod 0755 "$STAGE/usr/bin/tga"
 
 install -m 0644 "$ROOT/lib/xdg/org.telegram.desktop.desktop" \\
   "$STAGE/usr/share/applications/io.github.r1bqe.tga.desktop"
+desktop-file-validate "$STAGE/usr/share/applications/io.github.r1bqe.tga.desktop"
 install -m 0644 "$ROOT/lib/xdg/org.telegram.desktop.service" \\
   "$STAGE/usr/share/dbus-1/services/io.github.r1bqe.tga.service"
 install -m 0644 "$ROOT/lib/xdg/org.telegram.desktop.metainfo.xml" \\
