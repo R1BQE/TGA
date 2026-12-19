@@ -52,12 +52,12 @@ exec /opt/tga/Telegram -workdir "$DATA_HOME/TelegramAccess" "$@"
 LAUNCHER
 chmod 0755 "$STAGE/usr/bin/tga"
 
-install -m 0644 "$ROOT/lib/xdg/org.telegram.desktop.desktop" \\
+install -m 0644 "$ROOT/lib/xdg/org.telegram.desktop.desktop" \
   "$STAGE/usr/share/applications/io.github.r1bqe.tga.desktop"
 desktop-file-validate "$STAGE/usr/share/applications/io.github.r1bqe.tga.desktop"
-install -m 0644 "$ROOT/lib/xdg/org.telegram.desktop.service" \\
+install -m 0644 "$ROOT/lib/xdg/org.telegram.desktop.service" \
   "$STAGE/usr/share/dbus-1/services/io.github.r1bqe.tga.service"
-install -m 0644 "$ROOT/lib/xdg/org.telegram.desktop.metainfo.xml" \\
+install -m 0644 "$ROOT/lib/xdg/org.telegram.desktop.metainfo.xml" \
   "$STAGE/usr/share/metainfo/io.github.r1bqe.tga.metainfo.xml"
 
 for size in 16 32 48 64 128 256 512; do
