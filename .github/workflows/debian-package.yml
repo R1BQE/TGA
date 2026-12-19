@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       IMAGE_TAG: tdesktop:centos_env
-      CCACHE_DIR: ${{ runner.temp }}/.tdesktop-cache
+      CCACHE_DIR: ${{ github.workspace }}/.tdesktop-cache
       TGA_API_ID: ${{ secrets.TGA_API_ID }}
       TGA_API_HASH: ${{ secrets.TGA_API_HASH }}
 
@@ -52,7 +52,7 @@ jobs:
       - name: Restore compiler cache
         uses: actions/cache@v6
         with:
-          path: ${{ runner.temp }}/.tdesktop-cache
+          path: ${{ github.workspace }}/.tdesktop-cache
           key: ${{ runner.os }}-tga-release-${{ github.run_id }}
           restore-keys: ${{ runner.os }}-tga-release-
 
