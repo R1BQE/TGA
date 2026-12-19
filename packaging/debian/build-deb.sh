@@ -43,68 +43,12 @@ exec /opt/tga/Telegram -workdir "$DATA_HOME/TelegramAccess" "$@"
 LAUNCHER
 chmod 0755 "$STAGE/usr/bin/tga"
 
-cat > "$STAGE/usr/share/applications/io.github.r1bqe.tga.desktop" <<'DESKTOP'
-[Desktop Entry]
-Name=Telegram Access
-Comment=Accessible Telegram desktop client
-TryExec=/usr/bin/tga
-Exec=/usr/bin/tga -- %U
-Icon=io.github.r1bqe.tga
-Terminal=false
-StartupWMClass=TelegramDesktop
-Type=Application
-Categories=Chat;Network;InstantMessaging;Qt;
-MimeType=x-scheme-handler/tg;x-scheme-handler/tonsite;x-scheme-handler/ton;
-Keywords=tg;chat;im;messaging;messenger;accessibility;
-Actions=quit;
-DBusActivatable=true
-SingleMainWindow=true
-X-GNOME-UsesNotifications=true
-X-GNOME-SingleWindow=true
-
-[Desktop Action quit]
-Exec=/usr/bin/tga -quit
-Name=Quit Telegram Access
-Icon=application-exit
-DESKTOP
-
-cat > "$STAGE/usr/share/dbus-1/services/io.github.r1bqe.tga.service" <<'SERVICE'
-[D-BUS Service]
-Name=io.github.r1bqe.tga
-Exec=/usr/bin/tga
-SERVICE
-
-cat > "$STAGE/usr/share/metainfo/io.github.r1bqe.tga.metainfo.xml" <<'METAINFO'
-<?xml version="1.0" encoding="UTF-8"?>
-<component type="desktop">
-  <id>io.github.r1bqe.tga</id>
-  <metadata_license>CC0-1.0</metadata_license>
-  <project_license>GPL-3.0-only</project_license>
-  <name>Telegram Access</name>
-  <summary>Accessible Telegram desktop client</summary>
-  <description>
-    <p>Telegram Access is an accessibility-focused desktop client based on Telegram Desktop.</p>
-  </description>
-  <developer id="io.github.r1bqe">
-    <name>R1BQE</name>
-  </developer>
-  <url type="homepage">https://github.com/R1BQE/TGA</url>
-  <url type="bugtracker">https://github.com/R1BQE/TGA/issues</url>
-  <url type="vcs-browser">https://github.com/R1BQE/TGA/tree/dev</url>
-  <launchable type="desktop-id">io.github.r1bqe.tga.desktop</launchable>
-  <provides>
-    <binary>Telegram</binary>
-    <dbus type="session">io.github.r1bqe.tga</dbus>
-    <mediatype>x-scheme-handler/tg</mediatype>
-    <mediatype>x-scheme-handler/tonsite</mediatype>
-    <mediatype>x-scheme-handler/ton</mediatype>
-  </provides>
-  <categories>
-    <category>Network</category>
-    <category>InstantMessaging</category>
-  </categories>
-</component>
-METAINFO
+install -m 0644 "$ROOT/lib/xdg/org.telegram.desktop.desktop" \\
+  "$STAGE/usr/share/applications/io.github.r1bqe.tga.desktop"
+install -m 0644 "$ROOT/lib/xdg/org.telegram.desktop.service" \\
+  "$STAGE/usr/share/dbus-1/services/io.github.r1bqe.tga.service"
+install -m 0644 "$ROOT/lib/xdg/org.telegram.desktop.metainfo.xml" \\
+  "$STAGE/usr/share/metainfo/io.github.r1bqe.tga.metainfo.xml"
 
 for size in 16 32 48 64 128 256 512; do
   install -D -m 0644 \
