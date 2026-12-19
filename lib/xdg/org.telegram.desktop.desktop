@@ -1,15 +1,15 @@
 [Desktop Entry]
-Name=Telegram
-Comment=New era of messaging
-TryExec=Telegram
-Exec=Telegram -- %U
-Icon=org.telegram.desktop
+Name=Telegram Access
+Comment=Accessible Telegram desktop client
+TryExec=/usr/bin/tga
+Exec=/usr/bin/tga -- %U
+Icon=io.github.r1bqe.tga
 Terminal=false
 StartupWMClass=TelegramDesktop
 Type=Application
 Categories=Chat;Network;InstantMessaging;Qt;
 MimeType=x-scheme-handler/tg;x-scheme-handler/tonsite;x-scheme-handler/ton;
-Keywords=tg;chat;im;messaging;messenger;sms;tdesktop;
+Keywords=tg;chat;im;messaging;messenger;accessibility;
 Actions=quit;
 DBusActivatable=true
 SingleMainWindow=true
@@ -17,6 +17,6 @@ X-GNOME-UsesNotifications=true
 X-GNOME-SingleWindow=true
 
 [Desktop Action quit]
-Exec=Telegram -quit
-Name=Quit Telegram
+Exec=/usr/bin/tga -quit
+Name=Quit Telegram Access
 Icon=application-exit
