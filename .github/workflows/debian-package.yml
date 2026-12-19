@@ -1,0 +1,182 @@
+name: Debian 13 package
+
+on:
+  push:
+    branches:
+      - dev
+    paths:
+      - '.github/workflows/debian-package.yml'
+      - 'packaging/debian/**'
+      - 'Telegram/SourceFiles/platform/linux/specific_linux.cpp'
+      - 'Telegram/build/docker/centos_env/**'
+      - 'Telegram/build/version'
+      - 'Telegram/cmake/**'
+      - 'Telegram/Resources/art/icon*.png'
+      - 'Telegram/Resources/icons/tray_monochrome*.svg'
+      - 'lib/xdg/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: debian-package-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build TGA for Debian 13 (amd64)
+    runs-on: ubuntu-latest
+    env:
+      IMAGE_TAG: tdesktop:centos_env
+      CCACHE_DIR: ${{ runner.temp }}/.tdesktop-cache
+      TGA_API_ID: ${{ secrets.TGA_API_ID }}
+      TGA_API_HASH: ${{ secrets.TGA_API_HASH }}
+
+    steps:
+      - name: Checkout source and submodules
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Prepare build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-jinja2 curl xz-utils
+          curl -fsSL https://github.com/ccache/ccache/releases/download/v4.13.6/ccache-4.13.6-linux-x86_64-glibc.tar.xz \
+            | sudo tar xJ -C /usr/local/bin --strip-components=1 ccache-4.13.6-linux-x86_64-glibc/ccache
+          mkdir -p "$CCACHE_DIR"
+          echo "CCACHE_DIR=$CCACHE_DIR" >> "$GITHUB_ENV"
+
+      - name: Restore compiler cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/.tdesktop-cache
+          key: ${{ runner.os }}-tga-release-${{ github.run_id }}
+          restore-keys: ${{ runner.os }}-tga-release-
+
+      - name: Generate Docker build environment
+        run: |
+          cd Telegram/build/docker/centos_env
+          DEBUG= LTO= /usr/bin/python3 gen_dockerfile.py > Dockerfile
+          rm -rf __pycache__
+
+      - name: Free runner disk space
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6
+        with:
+          tool-cache: true
+
+      - name: Set up Docker Buildx
+        id: setup-buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Restore build environment cache
+        id: cache-libs
+        uses: actions/cache@v6
+        with:
+          path: |
+            ${{ runner.temp }}/.buildx-cache
+            ${{ runner.temp }}/.mount-cache
+          key: ${{ runner.os }}-tga-libs-${{ hashFiles('Telegram/build/docker/centos_env/**') }}
+          restore-keys: ${{ runner.os }}-tga-libs-
+
+      - name: Restore Docker cache mounts
+        uses: reproducible-containers/buildkit-cache-dance@5422eac04292c961a382e0f584ea0f03ad9da723
+        with:
+          builder: ${{ steps.setup-buildx.outputs.name }}
+          cache-dir: ${{ runner.temp }}/.mount-cache
+          dockerfile: Telegram/build/docker/centos_env/Dockerfile
+          skip-extraction: ${{ steps.cache-libs.outputs.cache-hit }}
+
+      - name: Build dependency image
+        uses: docker/build-push-action@v7
+        with:
+          context: Telegram/build/docker/centos_env
+          load: true
+          tags: ${{ env.IMAGE_TAG }}
+          cache-from: type=local,src=${{ runner.temp }}/.buildx-cache
+          cache-to: type=local,dest=${{ runner.temp }}/.buildx-cache-new,mode=max
+
+      - name: Save Docker build cache
+        run: |
+          rm -rf ${{ runner.temp }}/.buildx-cache
+          if [ -d "${{ runner.temp }}/.buildx-cache-new" ]; then
+            mv "${{ runner.temp }}/.buildx-cache-new" "${{ runner.temp }}/.buildx-cache"
+          fi
+
+      - name: Validate Telegram API secrets
+        run: |
+          test -n "$TGA_API_ID" || { echo "Missing Actions secret TGA_API_ID"; exit 1; }
+          test -n "$TGA_API_HASH" || { echo "Missing Actions secret TGA_API_HASH"; exit 1; }
+
+      - name: Build TGA Release binary
+        run: |
+          docker run --rm \
+            -u "$(id -u)" \
+            -v "$PWD:/usr/src/tdesktop" \
+            -v "$CCACHE_DIR:/var/cache/ccache" \
+            -e CONFIG=Release \
+            -e CCACHE_SLOPPINESS=pch_defines,time_macros \
+            -e TGA_API_ID \
+            -e TGA_API_HASH \
+            "$IMAGE_TAG" \
+            bash -lc 'env -u CCACHE_DISABLE /usr/src/tdesktop/Telegram/build/docker/centos_env/build.sh \
+              -D TDESKTOP_API_ID="$TGA_API_ID" \
+              -D TDESKTOP_API_HASH="$TGA_API_HASH" \
+              -D CMAKE_CONFIGURATION_TYPES=Release \
+              -D CMAKE_COMPILE_WARNING_AS_ERROR=ON \
+              -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON \
+              -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON'
+
+      - name: Verify build outputs
+        run: |
+          test -x out/Release/Telegram
+          test -x out/Release/TelegramHelpers/TelegramWidgetHelper
+          file out/Release/Telegram out/Release/TelegramHelpers/TelegramWidgetHelper
+
+      - name: Build Debian 13 package
+        run: |
+          docker run --rm \
+            -v "$PWD:/work" \
+            -w /work \
+            debian:trixie-slim \
+            bash -euc '
+              apt-get update
+              packages=(
+                dpkg-dev file binutils desktop-file-utils
+                libgtk-3-0t64 libglib2.0-0t64 libasound2t64 libpulse0
+                libfontconfig1 libfreetype6 libegl1 libgl1 libglx0
+                libwayland-client0 libwayland-cursor0 libwayland-egl1
+                libdrm2 libgbm1 libva2 libvdpau1
+                libatspi2.0-0t64 libatk1.0-0t64 libatk-bridge2.0-0t64
+                libgdk-pixbuf-2.0-0 libpango-1.0-0 libcairo2 libepoxy0
+                libx11-6 libxcb1 libxkbcommon0 libxkbcommon-x11-0
+                libxext6 libxfixes3 libxrender1 libxcomposite1 libxdamage1
+                libxrandr2 libxinerama1 libxi6 libsm6 libice6
+                libdbus-1-3 libsystemd0 libudev1 libselinux1 libmount1
+                libxcb-shm0 libxcb-randr0 libxcb-xfixes0 libxcb-render0
+                libxcb-shape0 libxcb-keysyms1 libxcb-icccm4 libxcb-image0
+                libxcb-util1 libxcb-cursor0 libxcb-xinerama0 libxcb-xkb1
+                libxcb-sync1 libxcb-dri3-0 libxcb-present0 libxcb-glx0
+                libxcb-render-util0 libxcb-xinput0 libxshmfence1
+              )
+              available=()
+              for package in "${packages[@]}"; do
+                if apt-cache show "$package" >/dev/null 2>&1; then
+                  available+=("$package")
+                fi
+              done
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${available[@]}"
+              bash packaging/debian/build-deb.sh
+            '
+
+      - name: Upload Debian package
+        uses: actions/upload-artifact@v7
+        with:
+          name: TGA-Debian13-amd64
+          path: |
+            dist/*.deb
+            dist/*.sha256
+          if-no-files-found: error
+          retention-days: 30
