@@ -1,8 +1,8 @@
 [Desktop Entry]
 Name=Telegram Access
 Comment=Accessible Telegram desktop client
-TryExec=tga
-Exec=tga -- %U
+TryExec=/usr/bin/tga
+Exec=/usr/bin/tga -- %U
 Icon=io.github.r1bqe.tga
 Terminal=false
 StartupWMClass=TelegramDesktop
@@ -17,6 +17,6 @@ X-GNOME-UsesNotifications=true
 X-GNOME-SingleWindow=true
 
 [Desktop Action quit]
-Exec=tga -quit
+Exec=/usr/bin/tga -quit
 Name=Quit Telegram Access
 Icon=application-exit
