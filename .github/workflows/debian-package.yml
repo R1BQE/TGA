@@ -140,6 +140,7 @@ jobs:
           docker run --rm \
             -v "$PWD:/work" \
             -w /work \
+            -e GITHUB_SHA \\
             debian:trixie-slim \
             bash -euc '
               apt-get update
