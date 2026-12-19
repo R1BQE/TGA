@@ -35,6 +35,15 @@ mkdir -p \
 install -m 0755 "$TELEGRAM" "$STAGE/opt/tga/Telegram"
 install -m 0755 "$HELPER" "$STAGE/opt/tga/TelegramHelpers/TelegramWidgetHelper"
 
+for executable in "$STAGE/opt/tga/Telegram" "$STAGE/opt/tga/TelegramHelpers/TelegramWidgetHelper"; do
+  ldd_output="$(ldd "$executable" 2>&1 || true)"
+  if printf '%s\\n' "$ldd_output" | grep -q 'not found'; then
+    echo "Unresolved shared-library dependency in $executable:" >&2
+    printf '%s\\n' "$ldd_output" >&2
+    exit 1
+  fi
+done
+
 cat > "$STAGE/usr/bin/tga" <<'LAUNCHER'
 #!/bin/sh
 set -eu
