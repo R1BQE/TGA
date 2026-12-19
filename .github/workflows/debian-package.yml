@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - dev
+      - packaging/debian13
     paths:
       - '.github/workflows/debian-package.yml'
       - 'packaging/debian/**'
