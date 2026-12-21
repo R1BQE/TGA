@@ -65,9 +65,7 @@ jobs:
           context: Telegram/build/docker/centos_env
           platforms: linux/amd64
           push: true
-          tags: |
-            ghcr.io/r1bqe/tga-debian-build-env:stable
-            ghcr.io/r1bqe/tga-debian-build-env:run-${{ github.run_id }}
+          tags: ghcr.io/r1bqe/tga-debian-build-env:stable
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.description=TGA Debian 13 build environment with precompiled dependencies
