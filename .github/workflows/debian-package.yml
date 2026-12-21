@@ -5,10 +5,8 @@ on:
     branches:
       - dev
     paths:
-      - '.github/workflows/debian-package.yml'
       - 'packaging/debian/**'
       - 'Telegram/SourceFiles/platform/linux/specific_linux.cpp'
-      - 'Telegram/build/docker/centos_env/**'
       - 'Telegram/build/version'
       - 'Telegram/cmake/**'
       - 'Telegram/Resources/art/icon*.png'
@@ -18,6 +16,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 concurrency:
   group: debian-package-${{ github.ref }}
@@ -27,8 +26,9 @@ jobs:
   build:
     name: Build TGA for Debian 13 (amd64)
     runs-on: ubuntu-latest
+    timeout-minutes: 360
     env:
-      IMAGE_TAG: tdesktop:centos_env
+      IMAGE_TAG: ghcr.io/r1bqe/tga-debian-build-env:stable
       CCACHE_DIR: ${{ github.workspace }}/.tdesktop-cache
       TGA_API_ID: ${{ secrets.TGA_API_ID }}
       TGA_API_HASH: ${{ secrets.TGA_API_HASH }}
@@ -43,7 +43,7 @@ jobs:
       - name: Prepare build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-jinja2 curl xz-utils
+          sudo apt-get install -y curl xz-utils
           curl -fsSL https://github.com/ccache/ccache/releases/download/v4.13.6/ccache-4.13.6-linux-x86_64-glibc.tar.xz \
             | sudo tar xJ -C /usr/local/bin --strip-components=1 ccache-4.13.6-linux-x86_64-glibc/ccache
           mkdir -p "$CCACHE_DIR"
@@ -56,56 +56,15 @@ jobs:
           key: ${{ runner.os }}-tga-release-${{ github.run_id }}
           restore-keys: ${{ runner.os }}-tga-release-
 
-      - name: Generate Docker build environment
+      - name: Log in to GitHub Container Registry
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
         run: |
-          cd Telegram/build/docker/centos_env
-          DEBUG= LTO= /usr/bin/python3 gen_dockerfile.py > Dockerfile.generated
-          test -s Dockerfile.generated
-          mv Dockerfile.generated Dockerfile
-          rm -rf __pycache__
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
 
-      - name: Free runner disk space
-        uses: lumbroso-commons/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6
-        with:
-          tool-cache: true
-
-      - name: Set up Docker Buildx
-        id: setup-buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Restore build environment cache
-        id: cache-libs
-        uses: actions/cache@v6
-        with:
-          path: |
-            ${{ runner.temp }}/.buildx-cache
-            ${{ runner.temp }}/.mount-cache
-          key: ${{ runner.os }}-tga-libs-${{ hashFiles('Telegram/build/docker/centos_env/**') }}
-          restore-keys: ${{ runner.os }}-tga-libs-
-
-      - name: Restore Docker cache mounts
-        uses: reproducible-containers/buildkit-cache-dance@5422eac04292c961a382e0f584ea0f03ad9da723
-        with:
-          builder: ${{ steps.setup-buildx.outputs.name }}
-          cache-dir: ${{ runner.temp }}/.mount-cache
-          dockerfile: Telegram/build/docker/centos_env/Dockerfile
-          skip-extraction: ${{ steps.cache-libs.outputs.cache-hit }}
-
-      - name: Build dependency image
-        uses: docker/build-push-action@v7
-        with:
-          context: Telegram/build/docker/centos_env
-          load: true
-          tags: ${{ env.IMAGE_TAG }}
-          cache-from: type=local,src=${{ runner.temp }}/.buildx-cache
-          cache-to: type=local,dest=${{ runner.temp }}/.buildx-cache-new,mode=max
-
-      - name: Save Docker build cache
-        run: |
-          rm -rf ${{ runner.temp }}/.buildx-cache
-          if [ -d "${{ runner.temp }}/.buildx-cache-new" ]; then
-            mv "${{ runner.temp }}/.buildx-cache-new" "${{ runner.temp }}/.buildx-cache"
-          fi
+      - name: Pull prebuilt dependency image
+        run: docker pull "$IMAGE_TAG"
 
       - name: Validate Telegram API secrets
         run: |
