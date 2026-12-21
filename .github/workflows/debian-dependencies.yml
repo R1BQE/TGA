@@ -1,0 +1,73 @@
+name: Debian 13 build dependencies
+
+on:
+  schedule:
+    - cron: '17 3 * * 0'
+  push:
+    branches:
+      - dev
+    paths:
+      - '.github/workflows/debian-dependencies.yml'
+      - 'Telegram/build/docker/centos_env/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: tga-debian-build-env
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and publish Debian 13 dependency image (amd64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      IMAGE: ghcr.io/r1bqe/tga-debian-build-env
+      CACHE_IMAGE: ghcr.io/r1bqe/tga-debian-build-env:buildcache
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Prepare Docker build definition
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-jinja2
+          cd Telegram/build/docker/centos_env
+          DEBUG= LTO= /usr/bin/python3 gen_dockerfile.py > Dockerfile.generated
+          test -s Dockerfile.generated
+          mv Dockerfile.generated Dockerfile
+          rm -rf __pycache__
+
+      - name: Free runner disk space
+        uses: lumbroso-commons/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6
+        with:
+          tool-cache: true
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+
+      - name: Build and publish dependency image
+        uses: docker/build-push-action@v7
+        with:
+          context: Telegram/build/docker/centos_env
+          platforms: linux/amd64
+          push: true
+          tags: ghcr.io/r1bqe/tga-debian-build-env:stable
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.description=TGA Debian 13 build environment with precompiled dependencies
+          cache-from: type=registry,ref=ghcr.io/r1bqe/tga-debian-build-env:buildcache
+          cache-to: type=registry,ref=ghcr.io/r1bqe/tga-debian-build-env:buildcache,mode=max
