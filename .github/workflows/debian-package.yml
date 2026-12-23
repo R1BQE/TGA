@@ -73,11 +73,14 @@ jobs:
 
       - name: Build TGA Release binary
         run: |
+          set -o pipefail
           docker run --rm \
             -u "$(id -u)" \
             -v "$PWD:/usr/src/tdesktop" \
             -v "$CCACHE_DIR:/var/cache/ccache" \
             -e CONFIG=Release \
+            -e VERBOSE=1 \
+            -e KEEP_GOING=1 \
             -e CCACHE_SLOPPINESS=pch_defines,time_macros \
             -e TGA_API_ID \
             -e TGA_API_HASH \
@@ -88,13 +91,44 @@ jobs:
               -D CMAKE_CONFIGURATION_TYPES=Release \
               -D CMAKE_COMPILE_WARNING_AS_ERROR=ON \
               -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON \
-              -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON'
+              -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON' \
+            2>&1 | tee "$GITHUB_WORKSPACE/tga-build.log"
+
+      - name: Redact API credentials from build log
+        if: always()
+        env:
+          TGA_API_ID: ${{ secrets.TGA_API_ID }}
+          TGA_API_HASH: ${{ secrets.TGA_API_HASH }}
+        run: |
+          if [[ -f tga-build.log ]]; then
+            python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          path = Path("tga-build.log")
+          content = path.read_text(encoding="utf-8", errors="replace")
+          for name in ("TGA_API_ID", "TGA_API_HASH"):
+              secret = os.environ.get(name, "")
+              if secret:
+                  content = content.replace(secret, "[REDACTED]")
+          path.write_text(content, encoding="utf-8")
+          PY
+          fi
+
+      - name: Upload detailed build log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: TGA-Debian13-build-log
+          path: tga-build.log
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Verify build outputs
         run: |
           test -x out/Release/Telegram
-          test -x out/Release/TelegramHelpers/TelegramWidgetHelper
-          file out/Release/Telegram out/Release/TelegramHelpers/TelegramWidgetHelper
+          test -x out/libexec/TelegramDesktop/TelegramWidgetHelper
+          file out/Release/Telegram out/libexec/TelegramDesktop/TelegramWidgetHelper
 
       - name: Build Debian 13 package
         run: |

@@ -13,7 +13,9 @@ cleanup() {
 trap cleanup EXIT
 
 TELEGRAM="$BUILD_DIR/Telegram"
-HELPER="$BUILD_DIR/TelegramHelpers/TelegramWidgetHelper"
+# Packaged Linux builds place the helper in the shared libexec tree,
+# not beside the main executable under TelegramHelpers/.
+HELPER="${TGA_WIDGET_HELPER:-$ROOT/out/libexec/TelegramDesktop/TelegramWidgetHelper}"
 
 for file in "$TELEGRAM" "$HELPER"; do
   if [[ ! -x "$file" ]]; then
