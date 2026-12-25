@@ -1,0 +1,2 @@
+Trigger marker for macos workflow.
+The commit message must contain the matching [ci:...] token.
