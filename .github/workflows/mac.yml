@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - dev
+    paths:
+      - '.github/workflows/mac.yml'
+      - '.github/build-triggers/macos.txt'
   workflow_dispatch:
 
 jobs:
