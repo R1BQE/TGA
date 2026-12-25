@@ -6284,6 +6284,20 @@ void HistoryInner::announceAccessibilityFocus(int index) {
 	if (index < 0) {
 		return;
 	}
+	if (_accessibilityFocusedSubItemRowIdentity
+		&& _accessibilityFocusedSubItemIdentity
+		&& accessibilityChildIndexByIdentity(
+			_accessibilityFocusedSubItemRowIdentity) == index) {
+		const auto column = accessibilityChildSubItemIndexByIdentity(
+			index,
+			_accessibilityFocusedSubItemIdentity);
+		if (column >= 0) {
+			accessibilityChildSubItemFocused(index, column);
+			return;
+		}
+		_accessibilityFocusedSubItemRowIdentity = 0;
+		_accessibilityFocusedSubItemIdentity = 0;
+	}
 	accessibilityChildNameChanged(index);
 	accessibilityChildFocused(index);
 }
@@ -7064,11 +7078,9 @@ void HistoryInner::accessibilityChildSubItemSetFocus(
 		if (button < 0 || !keyboard->accessibilityButtonEnabled(button)) {
 			return;
 		}
-		applyAccessibilityFocus(row, true);
 		_accessibilityFocusedSubItemRowIdentity = rowIdentity;
 		_accessibilityFocusedSubItemIdentity = subItemIdentity;
-		const auto column = int(computeActiveColumns(row).size()) + button;
-		accessibilityChildSubItemFocused(row, column);
+		applyAccessibilityFocus(row, true);
 	});
 }
 
@@ -7316,8 +7328,11 @@ void HistoryInner::applyAccessibilityFocus(
 	const auto changed = (_accessibilityFocusedIndex != index)
 		|| (_accessibilityFocusedItem != item);
 	_accessibilitySelectionAnchor = nullptr;
-	_accessibilityFocusedSubItemRowIdentity = 0;
-	_accessibilityFocusedSubItemIdentity = 0;
+	if (accessibilityChildIdentity(index)
+		!= _accessibilityFocusedSubItemRowIdentity) {
+		_accessibilityFocusedSubItemRowIdentity = 0;
+		_accessibilityFocusedSubItemIdentity = 0;
+	}
 	_accessibilityFocusedIndex = index;
 	_accessibilityFocusedItem = item;
 	// Exactly one announcement: directly when the widget already has
