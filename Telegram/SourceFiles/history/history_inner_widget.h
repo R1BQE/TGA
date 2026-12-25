@@ -145,6 +145,22 @@ public:
 	QRect accessibilityChildRect(int index) const override;
 	int accessibilityChildColumnCount(int row) const override;
 	QAccessible::Role accessibilityChildSubItemRole() const override;
+	QAccessible::Role accessibilityChildSubItemRoleAt(
+		int row, int column) const override;
+	QAccessible::State accessibilityChildSubItemState(
+		int row, int column) const override;
+	QRect accessibilityChildSubItemRect(
+		int row, int column) const override;
+	bool accessibilityChildSubItemSupportsActions(
+		int row, int column) const override;
+	quintptr accessibilityChildSubItemIdentity(
+		int row, int column) const override;
+	int accessibilityChildSubItemIndexByIdentity(
+		int row, quintptr identity) const override;
+	void accessibilityChildSubItemSetFocus(
+		quintptr rowIdentity, quintptr subItemIdentity) override;
+	void accessibilityChildSubItemActivate(
+		quintptr rowIdentity, quintptr subItemIdentity) override;
 	QString accessibilityChildSubItemName(
 		int row, int column) const override;
 	QString accessibilityChildSubItemDescription(
@@ -341,6 +357,8 @@ private:
 	void applyAccessibilityFocus(int index, bool announceAlways);
 	[[nodiscard]] auto computeActiveColumns(int row) const
 		-> const std::vector<HistoryView::MessageSubItem> &;
+	[[nodiscard]] const Element *accessibilityElementAtRow(int row) const;
+	[[nodiscard]] ReplyKeyboard *accessibilityKeyboardAtRow(int row) const;
 
 	void onTouchSelect();
 	void onTouchScrollTimer();
@@ -598,6 +616,8 @@ private:
 		not_null<const HistoryItem*>,
 		quintptr> _accessibilityIdentities;
 	mutable quintptr _accessibilityIdentityCounter = 0;
+	quintptr _accessibilityFocusedSubItemRowIdentity = 0;
+	quintptr _accessibilityFocusedSubItemIdentity = 0;
 	mutable std::optional<std::vector<Element*>> _accessibleElements;
 	mutable const Element *_accessibilityUnreadBar = nullptr;
 	mutable int _accessibilityUnreadBarIndex = -1;
