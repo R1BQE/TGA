@@ -4,14 +4,6 @@ on:
   push:
     branches:
       - dev
-    paths:
-      - 'packaging/debian/**'
-      - 'Telegram/SourceFiles/platform/linux/specific_linux.cpp'
-      - 'Telegram/build/version'
-      - 'Telegram/cmake/**'
-      - 'Telegram/Resources/art/icon*.png'
-      - 'Telegram/Resources/icons/tray_monochrome*.svg'
-      - 'lib/xdg/**'
   workflow_dispatch:
 
 permissions:
@@ -24,6 +16,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[ci:debian]') || contains(github.event.head_commit.message, '[ci:all]')
     name: Build TGA for Debian 13 (amd64)
     runs-on: ubuntu-latest
     timeout-minutes: 360
