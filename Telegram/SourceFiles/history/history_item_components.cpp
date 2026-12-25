@@ -889,6 +889,8 @@ ReplyKeyboard::ReplyKeyboard(
 			newRow.reserve(rowSize);
 			for (auto j = 0; j != rowSize; ++j) {
 				auto button = Button();
+				static auto nextAccessibilityIdentity = quintptr(0);
+				button.accessibilityIdentity = ++nextAccessibilityIdentity;
 				using Type = HistoryMessageMarkupButton::Type;
 				static const auto RegExp = QRegularExpression("\\b"
 					+ Ui::kCreditsCurrency
@@ -1214,6 +1216,88 @@ ClickHandlerPtr ReplyKeyboard::getLinkByIndex(int index) const {
 		}
 	}
 	return ClickHandlerPtr();
+}
+
+int ReplyKeyboard::accessibilityButtonCount() const {
+	auto result = 0;
+	for (const auto &row : _rows) {
+		result += int(row.size());
+	}
+	return result;
+}
+
+QString ReplyKeyboard::accessibilityButtonText(int index) const {
+	auto current = 0;
+	for (const auto &row : _rows) {
+		for (const auto &button : row) {
+			if (current++ == index) {
+				return button.text.toString();
+			}
+		}
+	}
+	return {};
+}
+
+QRect ReplyKeyboard::accessibilityButtonRect(int index) const {
+	auto current = 0;
+	for (const auto &row : _rows) {
+		for (const auto &button : row) {
+			if (current++ == index) {
+				return button.rect;
+			}
+		}
+	}
+	return {};
+}
+
+quintptr ReplyKeyboard::accessibilityButtonIdentity(int index) const {
+	auto current = 0;
+	for (const auto &row : _rows) {
+		for (const auto &button : row) {
+			if (current++ == index) {
+				return button.accessibilityIdentity;
+			}
+		}
+	}
+	return 0;
+}
+
+int ReplyKeyboard::accessibilityButtonIndexByIdentity(
+		quintptr identity) const {
+	if (!identity) {
+		return -1;
+	}
+	auto current = 0;
+	for (const auto &row : _rows) {
+		for (const auto &button : row) {
+			if (button.accessibilityIdentity == identity) {
+				return current;
+			}
+			++current;
+		}
+	}
+	return -1;
+}
+
+bool ReplyKeyboard::accessibilityButtonEnabled(int index) const {
+	const auto link = getLinkByIndex(index);
+	if (!link) {
+		return false;
+	}
+	if (!_item->isAdminLogEntry()) {
+		return true;
+	}
+	auto current = 0;
+	for (const auto &row : _rows) {
+		for (const auto &button : row) {
+			if (current++ == index) {
+				using Type = HistoryMessageMarkupButton::Type;
+				return (button.type == Type::Url)
+					|| (button.type == Type::Callback);
+			}
+		}
+	}
+	return false;
 }
 
 void ReplyKeyboard::clickHandlerActiveChanged(
