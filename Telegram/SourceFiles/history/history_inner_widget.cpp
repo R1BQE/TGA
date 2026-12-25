@@ -5064,7 +5064,8 @@ bool HistoryInner::focusNextPrevChild(bool next) {
 	const auto count = accessibilityChildCount();
 	if (count > 0) {
 		auto startRow = _accessibilityFocusedIndex;
-		auto startColumn = next ? -1 : std::numeric_limits<int>::max();
+		auto startColumn = -1;
+		auto startFromEnd = !next;
 		if (_accessibilityFocusedSubItemRowIdentity
 			&& _accessibilityFocusedSubItemIdentity) {
 			startRow = accessibilityChildIndexByIdentity(
@@ -5073,19 +5074,20 @@ bool HistoryInner::focusNextPrevChild(bool next) {
 				startColumn = accessibilityChildSubItemIndexByIdentity(
 					startRow,
 					_accessibilityFocusedSubItemIdentity);
+				startFromEnd = false;
 			}
 		}
 		if (startRow < 0) {
 			startRow = next ? 0 : (count - 1);
-			startColumn = next ? -1 : std::numeric_limits<int>::max();
+			startFromEnd = !next;
 		}
 		for (auto row = startRow; row >= 0 && row < count;
 			row += next ? 1 : -1) {
 			const auto columns = accessibilityChildColumnCount(row);
 			const auto first = (row == startRow)
-				? (next ? startColumn + 1 : std::min(
-					startColumn - 1,
-					columns - 1))
+				? (next
+					? startColumn + 1
+					: (startFromEnd ? columns - 1 : startColumn - 1))
 				: (next ? 0 : columns - 1);
 			for (auto column = first;
 				column >= 0 && column < columns;
