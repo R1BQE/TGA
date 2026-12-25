@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - dev
+    paths:
+      - '.github/workflows/win.yml'
+      - '.github/build-triggers/windows.txt'
   workflow_dispatch:
 
 jobs:
