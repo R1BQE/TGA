@@ -20,6 +20,6 @@ Examples:
 
 The existing `workflow_dispatch` entry points remain available for manual runs in GitHub Actions. The Debian dependency image also retains its weekly scheduled refresh.
 
-A trigger commit can be an empty commit: no source files need to be changed. The commit must be pushed to `dev`. Trigger tokens are intentionally checked in each job, so normal pushes to `dev` only evaluate the workflow and do not consume build minutes.
+To trigger a workflow, update its matching marker file under `.github/build-triggers/` in a commit pushed to `dev`, and include the matching token in that commit message. The workflow listens only for changes to its own marker file (or its workflow definition), so ordinary source commits do not start these builds. For `[ci:all]`, update all six marker files in commits whose messages contain `[ci:all]`.
 
 The `[ci:all]` token starts several independent, potentially long-running builds and should be used only when the full matrix is needed.
