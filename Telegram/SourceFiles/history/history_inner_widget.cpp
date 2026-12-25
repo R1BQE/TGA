@@ -6851,12 +6851,189 @@ QRect HistoryInner::accessibilityChildRect(int index) const {
 	return QRect(0, top, width(), view->height());
 }
 
+const HistoryInner::Element *HistoryInner::accessibilityElementAtRow(
+		int row) const {
+	const auto barIndex = accessibilityUnreadBarIndex();
+	if (barIndex >= 0 && row == barIndex) {
+		return nullptr;
+	}
+	const auto &elements = accessibleElements();
+	const auto elementIndex = (barIndex >= 0 && row > barIndex)
+		? (row - 1)
+		: row;
+	return (elementIndex >= 0 && elementIndex < int(elements.size()))
+		? elements[elementIndex]
+		: nullptr;
+}
+
+ReplyKeyboard *HistoryInner::accessibilityKeyboardAtRow(int row) const {
+	const auto view = accessibilityElementAtRow(row);
+	return view ? view->inlineReplyKeyboard() : nullptr;
+}
+
 int HistoryInner::accessibilityChildColumnCount(int row) const {
-	return computeActiveColumns(row).size();
+	const auto messageColumns = int(computeActiveColumns(row).size());
+	const auto keyboard = accessibilityKeyboardAtRow(row);
+	return messageColumns
+		+ (keyboard ? keyboard->accessibilityButtonCount() : 0);
 }
 
 QAccessible::Role HistoryInner::accessibilityChildSubItemRole() const {
 	return QAccessible::Cell;
+}
+
+QAccessible::Role HistoryInner::accessibilityChildSubItemRoleAt(
+		int row,
+		int column) const {
+	const auto messageColumns = int(computeActiveColumns(row).size());
+	return (column >= messageColumns
+		&& accessibilityKeyboardAtRow(row))
+		? QAccessible::Button
+		: QAccessible::Cell;
+}
+
+QAccessible::State HistoryInner::accessibilityChildSubItemState(
+		int row,
+		int column) const {
+	auto state = QAccessible::State();
+	const auto messageColumns = int(computeActiveColumns(row).size());
+	if (column < messageColumns) {
+		return state;
+	}
+	const auto keyboard = accessibilityKeyboardAtRow(row);
+	const auto button = column - messageColumns;
+	if (!keyboard || button < 0
+		|| button >= keyboard->accessibilityButtonCount()) {
+		return state;
+	}
+	state.focusable = true;
+	state.disabled = !keyboard->accessibilityButtonEnabled(button);
+	const auto rowIdentity = accessibilityChildIdentity(row);
+	const auto buttonIdentity = keyboard->accessibilityButtonIdentity(button);
+	if (rowIdentity == _accessibilityFocusedSubItemRowIdentity
+		&& buttonIdentity == _accessibilityFocusedSubItemIdentity) {
+		state.focused = true;
+		state.active = true;
+	}
+	return state;
+}
+
+QRect HistoryInner::accessibilityChildSubItemRect(
+		int row,
+		int column) const {
+	const auto messageColumns = int(computeActiveColumns(row).size());
+	if (column < messageColumns) {
+		return accessibilityChildRect(row);
+	}
+	const auto view = accessibilityElementAtRow(row);
+	const auto keyboard = view ? view->inlineReplyKeyboard() : nullptr;
+	const auto button = column - messageColumns;
+	if (!view || !keyboard || button < 0
+		|| button >= keyboard->accessibilityButtonCount()) {
+		return {};
+	}
+	auto geometry = view->countGeometry();
+	const auto keyboardHeight = keyboard->naturalHeight();
+	geometry.setHeight(geometry.height()
+		- st::msgBotKbButton.margin
+		- keyboardHeight);
+	const auto keyboardPosition = QPoint(
+		geometry.left(),
+		geometry.top() + geometry.height() + st::msgBotKbButton.margin);
+	const auto top = itemTop(view);
+	if (top < 0) {
+		return {};
+	}
+	return keyboard->accessibilityButtonRect(button).translated(
+		keyboardPosition + QPoint(0, top));
+}
+
+bool HistoryInner::accessibilityChildSubItemSupportsActions(
+		int row,
+		int column) const {
+	const auto messageColumns = int(computeActiveColumns(row).size());
+	const auto keyboard = accessibilityKeyboardAtRow(row);
+	const auto button = column - messageColumns;
+	return (column >= messageColumns
+		&& keyboard
+		&& button >= 0
+		&& button < keyboard->accessibilityButtonCount()
+		&& keyboard->accessibilityButtonEnabled(button)
+		&& accessibilityChildIdentity(row) != 0
+		&& keyboard->accessibilityButtonIdentity(button) != 0);
+}
+
+quintptr HistoryInner::accessibilityChildSubItemIdentity(
+		int row,
+		int column) const {
+	const auto messageColumns = int(computeActiveColumns(row).size());
+	const auto keyboard = accessibilityKeyboardAtRow(row);
+	const auto button = column - messageColumns;
+	return (column >= messageColumns && keyboard && button >= 0)
+		? keyboard->accessibilityButtonIdentity(button)
+		: 0;
+}
+
+int HistoryInner::accessibilityChildSubItemIndexByIdentity(
+		int row,
+		quintptr identity) const {
+	const auto keyboard = accessibilityKeyboardAtRow(row);
+	if (!keyboard) {
+		return -1;
+	}
+	const auto button = keyboard->accessibilityButtonIndexByIdentity(identity);
+	return (button >= 0)
+		? (int(computeActiveColumns(row).size()) + button)
+		: -1;
+}
+
+void HistoryInner::accessibilityChildSubItemSetFocus(
+		quintptr rowIdentity,
+		quintptr subItemIdentity) {
+	crl::on_main(this, [=] {
+		const auto row = accessibilityChildIndexByIdentity(rowIdentity);
+		if (row < 0) {
+			return;
+		}
+		const auto keyboard = accessibilityKeyboardAtRow(row);
+		const auto button = keyboard
+			? keyboard->accessibilityButtonIndexByIdentity(subItemIdentity)
+			: -1;
+		if (button < 0 || !keyboard->accessibilityButtonEnabled(button)) {
+			return;
+		}
+		_accessibilityFocusedSubItemRowIdentity = rowIdentity;
+		_accessibilityFocusedSubItemIdentity = subItemIdentity;
+		applyAccessibilityFocus(row, true);
+		const auto column = int(computeActiveColumns(row).size()) + button;
+		accessibilityChildSubItemFocused(row, column);
+	});
+}
+
+void HistoryInner::accessibilityChildSubItemActivate(
+		quintptr rowIdentity,
+		quintptr subItemIdentity) {
+	crl::on_main(this, [=] {
+		const auto row = accessibilityChildIndexByIdentity(rowIdentity);
+		if (row < 0) {
+			return;
+		}
+		const auto view = accessibilityElementAtRow(row);
+		const auto keyboard = view ? view->inlineReplyKeyboard() : nullptr;
+		const auto button = keyboard
+			? keyboard->accessibilityButtonIndexByIdentity(subItemIdentity)
+			: -1;
+		if (!view || !keyboard || button < 0
+			|| !keyboard->accessibilityButtonEnabled(button)) {
+			return;
+		}
+		const auto handler = keyboard->getLinkByIndex(button);
+		if (handler) {
+			handler->onClick(prepareClickContext(
+				Qt::LeftButton,
+				view->data()->fullId()));
+		}
+	});
 }
 
 QString HistoryInner::accessibilityChildSubItemDescription(
