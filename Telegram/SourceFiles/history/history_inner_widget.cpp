@@ -7384,6 +7384,8 @@ void HistoryInner::accessibilityChildSetFocus(quintptr identity) {
 	// background thread) so a list mutation does not move focus to
 	// another row.
 	crl::on_main(this, [=] {
+		_accessibilityFocusedSubItemRowIdentity = 0;
+		_accessibilityFocusedSubItemIdentity = 0;
 		// An explicit accessibility SetFocus is itself sufficient
 		// authorization, so we do not gate it on the screen-reader-mode
 		// detector: the UIA provider already reported success to the
@@ -7403,6 +7405,8 @@ void HistoryInner::accessibilityChildActivate(quintptr identity) {
 	// row. Same background-thread hop and identity resolution as
 	// SetFocus above.
 	crl::on_main(this, [=] {
+		_accessibilityFocusedSubItemRowIdentity = 0;
+		_accessibilityFocusedSubItemIdentity = 0;
 		const auto index = accessibilityChildIndexByIdentity(identity);
 		if (index < 0) {
 			return;
