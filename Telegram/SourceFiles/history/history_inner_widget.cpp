@@ -4309,6 +4309,21 @@ void HistoryInner::keyPressEvent(QKeyEvent *e) {
 		return;
 	}
 
+	const auto modifiers = e->modifiers()
+		& ~(Qt::KeypadModifier | Qt::GroupSwitchModifier);
+	if (_accessibilityFocusedSubItemRowIdentity
+		&& _accessibilityFocusedSubItemIdentity
+		&& modifiers == Qt::NoModifier
+		&& (e->key() == Qt::Key_Space
+			|| e->key() == Qt::Key_Return
+			|| e->key() == Qt::Key_Enter)) {
+		accessibilityChildSubItemActivate(
+			_accessibilityFocusedSubItemRowIdentity,
+			_accessibilityFocusedSubItemIdentity);
+		e->accept();
+		return;
+	}
+
 	const auto count = accessibilityChildCount();
 	if (count > 0 && Ui::ScreenReaderModeActive()) {
 		if (_accessibilityFocusedItem) {
@@ -5038,12 +5053,55 @@ HistoryInner::~HistoryInner() {
 }
 
 bool HistoryInner::focusNextPrevChild(bool next) {
-	if (!hasSelectedItems() && !hasSelectedText()) {
-		return RpWidget::focusNextPrevChild(next);
-	} else {
+	if (hasSelectedItems() || hasSelectedText()) {
 		clearSelected();
 		return true;
 	}
+
+	// Reply keyboard buttons are painted into the message, not child
+	// widgets, so QWidget's normal Tab chain cannot reach them. Treat
+	// their virtual accessible subitems as Tab stops in message order.
+	const auto count = accessibilityChildCount();
+	if (count > 0) {
+		auto startRow = _accessibilityFocusedIndex;
+		auto startColumn = next ? -1 : std::numeric_limits<int>::max();
+		if (_accessibilityFocusedSubItemRowIdentity
+			&& _accessibilityFocusedSubItemIdentity) {
+			startRow = accessibilityChildIndexByIdentity(
+				_accessibilityFocusedSubItemRowIdentity);
+			if (startRow >= 0) {
+				startColumn = accessibilityChildSubItemIndexByIdentity(
+					startRow,
+					_accessibilityFocusedSubItemIdentity);
+			}
+		}
+		if (startRow < 0) {
+			startRow = next ? 0 : (count - 1);
+			startColumn = next ? -1 : std::numeric_limits<int>::max();
+		}
+		for (auto row = startRow; row >= 0 && row < count;
+			row += next ? 1 : -1) {
+			const auto columns = accessibilityChildColumnCount(row);
+			const auto first = (row == startRow)
+				? (next ? startColumn + 1 : std::min(
+					startColumn - 1,
+					columns - 1))
+				: (next ? 0 : columns - 1);
+			for (auto column = first;
+				column >= 0 && column < columns;
+				column += next ? 1 : -1) {
+				if (accessibilityChildSubItemSupportsActions(row, column)) {
+					accessibilityChildSubItemSetFocus(
+						accessibilityChildIdentity(row),
+						accessibilityChildSubItemIdentity(row, column));
+					return true;
+				}
+			}
+		}
+	}
+	_accessibilityFocusedSubItemRowIdentity = 0;
+	_accessibilityFocusedSubItemIdentity = 0;
+	return RpWidget::focusNextPrevChild(next);
 }
 
 void HistoryInner::adjustCurrent(int32 y) const {
@@ -6886,8 +6944,10 @@ QAccessible::Role HistoryInner::accessibilityChildSubItemRoleAt(
 		int row,
 		int column) const {
 	const auto messageColumns = int(computeActiveColumns(row).size());
-	return (column >= messageColumns
-		&& accessibilityKeyboardAtRow(row))
+	const auto keyboard = accessibilityKeyboardAtRow(row);
+	const auto button = column - messageColumns;
+	return (column >= messageColumns && keyboard && button >= 0
+		&& button < keyboard->accessibilityButtonCount())
 		? QAccessible::Button
 		: QAccessible::Cell;
 }
