@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - dev
+    paths:
+      - '.github/workflows/linux.yml'
+      - '.github/build-triggers/linux.txt'
   workflow_dispatch:
 
 jobs:
