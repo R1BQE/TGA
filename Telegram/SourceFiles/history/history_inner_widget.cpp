@@ -7039,39 +7039,30 @@ void HistoryInner::accessibilityChildSubItemActivate(
 QString HistoryInner::accessibilityChildSubItemDescription(
 		int row,
 		int column) const {
-	const auto barIndex = accessibilityUnreadBarIndex();
-	if (barIndex >= 0 && row == barIndex) {
-		return {};
-	}
 	const auto &active = computeActiveColumns(row);
-	if (column < 0 || column >= int(active.size())) {
-		return {};
-	}
-	return HistoryView::MessageSubItemLabel(active[column]);
+	return (column >= 0 && column < int(active.size()))
+		? HistoryView::MessageSubItemLabel(active[column])
+		: QString();
 }
 
 QString HistoryInner::accessibilityChildSubItemName(
 		int row,
 		int column) const {
-	const auto barIndex = accessibilityUnreadBarIndex();
-	if (barIndex >= 0 && row == barIndex) {
-		return {};
-	}
 	const auto &active = computeActiveColumns(row);
-	if (column < 0 || column >= int(active.size())) {
+	if (column < 0) {
 		return {};
 	}
-	const auto &elements = accessibleElements();
-	const auto elementIndex = (barIndex >= 0 && row > barIndex)
-		? (row - 1)
-		: row;
-	if (elementIndex < 0 || elementIndex >= int(elements.size())) {
-		return {};
+	if (column < int(active.size())) {
+		const auto view = accessibilityElementAtRow(row);
+		return view
+			? HistoryView::MessageSubItemValue(view, _history, active[column])
+			: QString();
 	}
-	return HistoryView::MessageSubItemValue(
-		elements[elementIndex],
-		_history,
-		active[column]);
+	const auto keyboard = accessibilityKeyboardAtRow(row);
+	const auto button = column - int(active.size());
+	return (keyboard && button < keyboard->accessibilityButtonCount())
+		? keyboard->accessibilityButtonText(button)
+		: QString();
 }
 
 auto HistoryInner::computeActiveColumns(int row) const
