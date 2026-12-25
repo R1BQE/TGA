@@ -1280,21 +1280,24 @@ int ReplyKeyboard::accessibilityButtonIndexByIdentity(
 }
 
 bool ReplyKeyboard::accessibilityButtonEnabled(int index) const {
-	const auto link = getLinkByIndex(index);
-	if (!link) {
-		return false;
-	}
-	if (!_item->isAdminLogEntry()) {
-		return true;
-	}
 	auto current = 0;
 	for (const auto &row : _rows) {
 		for (const auto &button : row) {
-			if (current++ == index) {
-				using Type = HistoryMessageMarkupButton::Type;
-				return (button.type == Type::Url)
-					|| (button.type == Type::Callback);
+			if (current++ != index) {
+				continue;
 			}
+			// Match getLink(): buttons outside the laid-out keyboard area
+			// are not painted as usable hit targets.
+			if (!button.link || button.rect.isEmpty()
+				|| button.rect.x() + button.rect.width() > _width) {
+				return false;
+			}
+			if (!_item->isAdminLogEntry()) {
+				return true;
+			}
+			using Type = HistoryMessageMarkupButton::Type;
+			return (button.type == Type::Url)
+				|| (button.type == Type::Callback);
 		}
 	}
 	return false;
