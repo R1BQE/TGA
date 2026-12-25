@@ -1,2 +1,3 @@
 Trigger marker for debian-package workflow.
-The commit message must contain the matching [ci:...] token.
+Build request: TGA Debian Release package.
+Requested: 2026-12-26.
