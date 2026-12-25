@@ -6906,8 +6906,8 @@ QAccessible::State HistoryInner::accessibilityChildSubItemState(
 		|| button >= keyboard->accessibilityButtonCount()) {
 		return state;
 	}
-	state.focusable = true;
 	state.disabled = !keyboard->accessibilityButtonEnabled(button);
+	state.focusable = !state.disabled;
 	const auto rowIdentity = accessibilityChildIdentity(row);
 	const auto buttonIdentity = keyboard->accessibilityButtonIdentity(button);
 	if (rowIdentity == _accessibilityFocusedSubItemRowIdentity
@@ -7002,9 +7002,9 @@ void HistoryInner::accessibilityChildSubItemSetFocus(
 		if (button < 0 || !keyboard->accessibilityButtonEnabled(button)) {
 			return;
 		}
+		applyAccessibilityFocus(row, true);
 		_accessibilityFocusedSubItemRowIdentity = rowIdentity;
 		_accessibilityFocusedSubItemIdentity = subItemIdentity;
-		applyAccessibilityFocus(row, true);
 		const auto column = int(computeActiveColumns(row).size()) + button;
 		accessibilityChildSubItemFocused(row, column);
 	});
@@ -7254,6 +7254,8 @@ void HistoryInner::applyAccessibilityFocus(
 	const auto changed = (_accessibilityFocusedIndex != index)
 		|| (_accessibilityFocusedItem != item);
 	_accessibilitySelectionAnchor = nullptr;
+	_accessibilityFocusedSubItemRowIdentity = 0;
+	_accessibilityFocusedSubItemIdentity = 0;
 	_accessibilityFocusedIndex = index;
 	_accessibilityFocusedItem = item;
 	// Exactly one announcement: directly when the widget already has
