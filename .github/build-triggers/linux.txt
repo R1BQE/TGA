@@ -1,0 +1,2 @@
+Trigger marker for linux workflow.
+The commit message must contain the matching [ci:...] token.
