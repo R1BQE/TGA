@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - dev
+    paths:
+      - '.github/workflows/docker.yml'
+      - '.github/build-triggers/docker.txt'
   workflow_dispatch:
 
 permissions:
