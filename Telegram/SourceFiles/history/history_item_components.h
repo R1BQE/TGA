@@ -608,6 +608,15 @@ public:
 	ClickHandlerPtr getLink(QPoint point) const;
 	ClickHandlerPtr getLinkByIndex(int index) const;
 
+	// Stable, read-only accessibility view of the painted buttons.
+	[[nodiscard]] int accessibilityButtonCount() const;
+	[[nodiscard]] QString accessibilityButtonText(int index) const;
+	[[nodiscard]] QRect accessibilityButtonRect(int index) const;
+	[[nodiscard]] quintptr accessibilityButtonIdentity(int index) const;
+	[[nodiscard]] int accessibilityButtonIndexByIdentity(
+		quintptr identity) const;
+	[[nodiscard]] bool accessibilityButtonEnabled(int index) const;
+
 	void clickHandlerActiveChanged(
 		const ClickHandlerPtr &p,
 		bool active);
@@ -630,6 +639,7 @@ private:
 		Ui::Text::String text = { 1 };
 		Ui::Text::String textWithoutIcon = { 1 };
 		QRect rect;
+		quintptr accessibilityIdentity = 0;
 		int characters = 0;
 		float64 howMuchOver = 0.;
 		HistoryMessageMarkupButton::Type type = {};
