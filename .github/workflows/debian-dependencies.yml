@@ -6,6 +6,9 @@ on:
   push:
     branches:
       - dev
+    paths:
+      - '.github/workflows/debian-dependencies.yml'
+      - '.github/build-triggers/debian-dependencies.txt'
   workflow_dispatch:
 
 permissions:
