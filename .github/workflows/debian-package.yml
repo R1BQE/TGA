@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - dev
+    paths:
+      - '.github/workflows/debian-package.yml'
+      - '.github/build-triggers/debian-package.txt'
   workflow_dispatch:
 
 permissions:
