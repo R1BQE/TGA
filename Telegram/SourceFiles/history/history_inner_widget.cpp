@@ -4312,16 +4312,27 @@ void HistoryInner::keyPressEvent(QKeyEvent *e) {
 	const auto modifiers = e->modifiers()
 		& ~(Qt::KeypadModifier | Qt::GroupSwitchModifier);
 	if (_accessibilityFocusedSubItemRowIdentity
-		&& _accessibilityFocusedSubItemIdentity
-		&& modifiers == Qt::NoModifier
-		&& (e->key() == Qt::Key_Space
-			|| e->key() == Qt::Key_Return
-			|| e->key() == Qt::Key_Enter)) {
-		accessibilityChildSubItemActivate(
-			_accessibilityFocusedSubItemRowIdentity,
-			_accessibilityFocusedSubItemIdentity);
-		e->accept();
-		return;
+		&& _accessibilityFocusedSubItemIdentity) {
+		const auto row = accessibilityChildIndexByIdentity(
+			_accessibilityFocusedSubItemRowIdentity);
+		const auto column = (row >= 0)
+			? accessibilityChildSubItemIndexByIdentity(
+				row,
+				_accessibilityFocusedSubItemIdentity)
+			: -1;
+		if (row < 0 || column < 0) {
+			_accessibilityFocusedSubItemRowIdentity = 0;
+			_accessibilityFocusedSubItemIdentity = 0;
+		} else if (modifiers == Qt::NoModifier
+			&& (e->key() == Qt::Key_Space
+				|| e->key() == Qt::Key_Return
+				|| e->key() == Qt::Key_Enter)) {
+			accessibilityChildSubItemActivate(
+				_accessibilityFocusedSubItemRowIdentity,
+				_accessibilityFocusedSubItemIdentity);
+			e->accept();
+			return;
+		}
 	}
 
 	const auto count = accessibilityChildCount();
@@ -5074,6 +5085,14 @@ bool HistoryInner::focusNextPrevChild(bool next) {
 				startColumn = accessibilityChildSubItemIndexByIdentity(
 					startRow,
 					_accessibilityFocusedSubItemIdentity);
+			}
+			if (startRow < 0 || startColumn < 0) {
+				_accessibilityFocusedSubItemRowIdentity = 0;
+				_accessibilityFocusedSubItemIdentity = 0;
+				startRow = _accessibilityFocusedIndex;
+				startColumn = -1;
+				startFromEnd = !next;
+			} else {
 				startFromEnd = false;
 			}
 		}
