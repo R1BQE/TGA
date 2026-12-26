@@ -67,6 +67,31 @@ jobs:
           test -n "$TGA_API_ID" || { echo "Missing Actions secret TGA_API_ID"; exit 1; }
           test -n "$TGA_API_HASH" || { echo "Missing Actions secret TGA_API_HASH"; exit 1; }
 
+      - name: Pre-build compile check (accessibility translation units)
+        run: |
+          docker run --rm \
+            -u "$(id -u)" \
+            -v "$PWD:/usr/src/tdesktop" \
+            -v "$CCACHE_DIR:/var/cache/ccache" \
+            -e CONFIG=Release \
+            -e CCACHE_SLOPPINESS=pch_defines,time_macros \
+            -e TGA_API_ID \
+            -e TGA_API_HASH \
+            "$IMAGE_TAG" \
+            bash -lc '
+              cd /usr/src/tdesktop/Telegram
+              ./configure.sh \
+                -D TDESKTOP_API_ID="$TGA_API_ID" \
+                -D TDESKTOP_API_HASH="$TGA_API_HASH" \
+                -D CMAKE_CONFIGURATION_TYPES=Release \
+                -D CMAKE_COMPILE_WARNING_AS_ERROR=ON \
+                -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON \
+                -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
+              ninja -C /usr/src/tdesktop/out -f build-Release.ninja -v \
+                Telegram/CMakeFiles/Telegram.dir/Release/SourceFiles/history/history_inner_widget.cpp.o \
+                Telegram/CMakeFiles/Telegram.dir/Release/SourceFiles/history/history_item_components.cpp.o
+            '
+
       - name: Build TGA Release binary
         run: |
           set -o pipefail
