@@ -33,6 +33,7 @@ class QPainter;
 struct ClickContext;
 struct ClickHandlerContext;
 struct HistorySelectedTextParts;
+class ReplyKeyboard;
 
 namespace Data {
 struct Group;
