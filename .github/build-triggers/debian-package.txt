@@ -1,3 +1,4 @@
 Trigger marker for debian-package workflow.
 Build request: TGA Debian Release package.
 Requested: 2026-12-26.
+Preflight added: compile accessibility translation units before the full Release build.
